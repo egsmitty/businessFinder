@@ -3,14 +3,21 @@ import SearchForm from '../components/SearchForm';
 import ResultCard from '../components/ResultCard';
 import CategoryPicker from '../components/CategoryPicker';
 
+const TIER_FILTERS = [
+  { key: 'none',     label: 'No site',     badgeClass: 'badge-accent' },
+  { key: 'social',   label: 'Social only', badgeClass: 'badge-yellow' },
+  { key: 'has_site', label: 'Has site',    badgeClass: 'badge-muted'  },
+];
+
 export default function Search() {
   const [category, setCategory] = useState('');
   const [results, setResults] = useState(null);
-  const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [showPicker, setShowPicker] = useState(true);
+  // default: show no-site and social-only leads
+  const [activeTiers, setActiveTiers] = useState(['none', 'social']);
 
   async function handleSearch({ location, category, radius }) {
     setLoading(true);
@@ -23,12 +30,17 @@ export default function Search() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Search failed');
       setResults(data.results);
-      setMeta({ total: data.total, filtered: data.filtered });
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
+  }
+
+  function toggleTier(key) {
+    setActiveTiers(prev =>
+      prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]
+    );
   }
 
   function handleCategorySelect(cat) {
@@ -64,6 +76,14 @@ export default function Search() {
     setToast(msg);
     setTimeout(() => setToast(''), 2500);
   }
+
+  const filtered = results ? results.filter(r => activeTiers.includes(r.websiteStatus)) : [];
+
+  const counts = results
+    ? { none: 0, social: 0, has_site: 0, ...Object.fromEntries(
+        ['none','social','has_site'].map(k => [k, results.filter(r => r.websiteStatus === k).length])
+      )}
+    : null;
 
   return (
     <>
@@ -115,25 +135,33 @@ export default function Search() {
 
       {!loading && results !== null && (
         <>
-          <div className="results-meta">
-            <span>
-              Showing <strong>{results.length}</strong> businesses without a website
-              {meta && ` (out of ${meta.total} total results)`}
+          <div className="tier-filter-bar">
+            <span className="tier-filter-label">Show:</span>
+            {TIER_FILTERS.map(({ key, label, badgeClass }) => (
+              <button
+                key={key}
+                type="button"
+                className={`tier-btn${activeTiers.includes(key) ? ' active' : ''} ${badgeClass}`}
+                onClick={() => toggleTier(key)}
+              >
+                {label}
+                {counts && <span className="tier-count">{counts[key]}</span>}
+              </button>
+            ))}
+            <span className="results-summary">
+              Showing {filtered.length} of {results.length}
             </span>
-            {results.length > 0 && (
-              <span className="badge badge-accent">{results.length} leads</span>
-            )}
           </div>
 
-          {results.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="state-box">
               <div className="state-icon">🔍</div>
-              <h3>No unwebsited businesses found</h3>
-              <p>All results in this search have a website listed. Try a different category or area.</p>
+              <h3>No results match the selected filters</h3>
+              <p>Try enabling more tiers above, or search a different area.</p>
             </div>
           ) : (
             <div className="cards-grid">
-              {results.map(r => (
+              {filtered.map(r => (
                 <ResultCard key={r.placeId} result={r} onSave={handleSave} />
               ))}
             </div>

@@ -5,6 +5,27 @@ const MILES_TO_METERS = 1609.34;
 const GEOCODE_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
 const PLACES_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText';
 
+// Domains that count as "no real website" — social profiles and directories
+const SOCIAL_DOMAINS = [
+  'facebook.com', 'fb.com', 'instagram.com', 'twitter.com', 'x.com',
+  'tiktok.com', 'linkedin.com', 'nextdoor.com',
+  'yelp.com', 'tripadvisor.com', 'foursquare.com', 'yellowpages.com',
+  'mapquest.com', 'bbb.org', 'angi.com', 'angieslist.com',
+  'thumbtack.com', 'homeadvisor.com', 'houzz.com',
+  'google.com', 'linktr.ee',
+];
+
+function classifyWebsite(uri) {
+  if (!uri) return 'none';
+  try {
+    const hostname = new URL(uri).hostname.replace(/^www\./, '');
+    const isSocial = SOCIAL_DOMAINS.some(d => hostname === d || hostname.endsWith('.' + d));
+    return isSocial ? 'social' : 'has_site';
+  } catch {
+    return 'none';
+  }
+}
+
 async function geocode(location, apiKey) {
   const url = `${GEOCODE_URL}?address=${encodeURIComponent(location)}&key=${apiKey}`;
   const res = await fetch(url);
@@ -12,7 +33,7 @@ async function geocode(location, apiKey) {
   if (data.status !== 'OK' || !data.results.length) {
     throw new Error(`Could not geocode location: "${location}"`);
   }
-  return data.results[0].geometry.location; // { lat, lng }
+  return data.results[0].geometry.location;
 }
 
 async function searchPlaces(query, lat, lng, radiusMeters, apiKey) {
@@ -47,9 +68,7 @@ async function searchPlaces(query, lat, lng, radiusMeters, apiKey) {
   });
 
   const data = await res.json();
-  if (data.error) {
-    throw new Error(data.error.message || 'Places API error');
-  }
+  if (data.error) throw new Error(data.error.message || 'Places API error');
   return data.places || [];
 }
 
@@ -66,14 +85,14 @@ router.get('/', async (req, res) => {
   }
 
   const radiusMiles = parseFloat(radius) || 10;
-  const radiusMeters = Math.min(radiusMiles * MILES_TO_METERS, 50000); // API max 50km
+  const radiusMeters = Math.min(radiusMiles * MILES_TO_METERS, 50000);
 
   try {
     const { lat, lng } = await geocode(location, apiKey);
     const places = await searchPlaces(`${category} in ${location}`, lat, lng, radiusMeters, apiKey);
 
-    const noWebsite = places
-      .filter(p => !p.websiteUri && p.businessStatus !== 'CLOSED_PERMANENTLY')
+    const results = places
+      .filter(p => p.businessStatus !== 'CLOSED_PERMANENTLY')
       .map(p => ({
         placeId: p.id,
         name: p.displayName?.text || 'Unknown',
@@ -81,9 +100,11 @@ router.get('/', async (req, res) => {
         phone: p.nationalPhoneNumber || '',
         rating: p.rating ?? null,
         userRatingsTotal: p.userRatingCount ?? 0,
+        websiteUri: p.websiteUri || null,
+        websiteStatus: classifyWebsite(p.websiteUri),
       }));
 
-    res.json({ results: noWebsite, total: places.length, filtered: noWebsite.length });
+    res.json({ results, total: places.length });
   } catch (err) {
     console.error('Search error:', err.message);
     res.status(500).json({ error: err.message });
