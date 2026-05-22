@@ -1,8 +1,7 @@
 import { useState } from 'react';
 
-export default function SearchForm({ onSearch, loading }) {
+export default function SearchForm({ onSearch, loading, category, setCategory }) {
   const [location, setLocation] = useState('');
-  const [category, setCategory] = useState('');
   const [radius, setRadius] = useState('10');
 
   function handleSubmit(e) {
@@ -30,7 +29,7 @@ export default function SearchForm({ onSearch, loading }) {
           <input
             className="form-input"
             type="text"
-            placeholder="restaurants, salons, contractors..."
+            placeholder="Select below or type your own…"
             value={category}
             onChange={e => setCategory(e.target.value)}
             required

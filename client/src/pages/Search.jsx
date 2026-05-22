@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import SearchForm from '../components/SearchForm';
 import ResultCard from '../components/ResultCard';
+import CategoryPicker from '../components/CategoryPicker';
 
 export default function Search() {
+  const [category, setCategory] = useState('');
   const [results, setResults] = useState(null);
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [showPicker, setShowPicker] = useState(true);
 
   async function handleSearch({ location, category, radius }) {
     setLoading(true);
     setError('');
     setResults(null);
+    setShowPicker(false);
     try {
       const params = new URLSearchParams({ location, category, radius });
       const res = await fetch(`/api/search?${params}`);
@@ -25,6 +29,11 @@ export default function Search() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleCategorySelect(cat) {
+    setCategory(cat);
+    setShowPicker(false);
   }
 
   async function handleSave(result) {
@@ -63,11 +72,39 @@ export default function Search() {
         <p>Search for local businesses that haven't built a website yet — your best outreach targets.</p>
       </div>
 
-      <SearchForm onSearch={handleSearch} loading={loading} />
+      <SearchForm
+        onSearch={handleSearch}
+        loading={loading}
+        category={category}
+        setCategory={setCategory}
+      />
 
-      {error && (
-        <div className="error-banner">⚠ {error}</div>
+      <div className="picker-toggle-row">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => setShowPicker(v => !v)}
+        >
+          {showPicker ? '▲ Hide categories' : '▼ Browse categories'}
+        </button>
+        {category && (
+          <span className="badge badge-accent">
+            {category}
+            <button
+              type="button"
+              className="badge-clear"
+              onClick={() => { setCategory(''); setShowPicker(true); }}
+              aria-label="Clear category"
+            >×</button>
+          </span>
+        )}
+      </div>
+
+      {showPicker && (
+        <CategoryPicker selected={category} onSelect={handleCategorySelect} />
       )}
+
+      {error && <div className="error-banner">⚠ {error}</div>}
 
       {loading && (
         <div className="state-box">
@@ -104,11 +141,11 @@ export default function Search() {
         </>
       )}
 
-      {!loading && results === null && !error && (
+      {!loading && results === null && !error && !showPicker && (
         <div className="state-box">
           <div className="state-icon">🏪</div>
-          <h3>Ready to find leads</h3>
-          <p>Enter a location, business category, and radius above to get started.</p>
+          <h3>Ready to search</h3>
+          <p>Enter a location and radius, then hit Search.</p>
         </div>
       )}
 
