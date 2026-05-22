@@ -40,6 +40,18 @@ const CATEGORIES = {
     'child care', 'dog grooming', 'pet stores', 'tutoring',
     'dog trainers', 'boarding kennels', 'daycares',
   ],
+  'Faith & Community': [
+    'churches', 'baptist churches', 'catholic churches', 'evangelical churches',
+    'pentecostal churches', 'non-denominational churches', 'mosques', 'synagogues',
+    'temples', 'hindu temples', 'buddhist temples', 'seventh day adventist',
+    'community centers', 'cultural centers',
+  ],
+  'Nonprofits & Organizations': [
+    'nonprofit organizations', 'food banks', 'homeless shelters', 'animal shelters',
+    'youth organizations', 'after school programs', 'senior centers',
+    'disability services', 'addiction recovery', 'mental health nonprofits',
+    'community foundations', 'volunteer organizations', 'thrift stores',
+  ],
 };
 
 export default function CategoryPicker({ selected, onSelect }) {
